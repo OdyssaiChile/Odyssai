@@ -1,0 +1,122 @@
+name: Verificación
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# El objetivo de este archivo es que sea imposible fusionar una rama que rompa
+# el aislamiento entre clínicas o que deje el esquema fuera de sincronía con
+# las migraciones. Nada se da por bueno porque alguien lo diga.
+
+jobs:
+  base-de-datos:
+    name: Esquema y aislamiento
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports: ['5432:5432']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar cliente de Postgres
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Aplicar migraciones y correr las pruebas del esquema
+        run: ./supabase/tests/verificar.sh "postgresql://postgres:postgres@localhost:5432"
+        env:
+          PGPASSWORD: postgres
+
+  aplicacion:
+    name: Tipos, pruebas y compilación
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with: { version: 9 }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: El código y el modelo de datos no pueden divergir
+        run: pnpm tipos
+
+      - name: Pruebas unitarias
+        run: pnpm probar
+
+      - name: Compilación de producción
+        run: pnpm build
+        env:
+          # Valores de relleno: el build no se conecta a nada, solo necesita que
+          # las variables existan.
+          NEXT_PUBLIC_SUPABASE_URL: https://ejemplo.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: compilacion
+          SUPABASE_SERVICE_ROLE_KEY: compilacion
+
+  reglas:
+    name: Reglas de la casa
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: La clave de servicio no puede usarse fuera de los webhooks
+        run: |
+          # Esta clave ignora la seguridad por fila. Si aparece en una pantalla
+          # o en una acción de usuario, el aislamiento entre clínicas deja de
+          # estar garantizado por Postgres.
+          #
+          # Los `import type` se permiten: describen la forma del cliente pero
+          # desaparecen al compilar, así que no dan acceso a nada.
+          if grep -rn "supabase/servicio" app components lib \
+               --include="*.ts" --include="*.tsx" \
+             | grep -v "^app/api/" \
+             | grep -v "lib/supabase/servicio.ts" \
+             | grep -v "import type"; then
+            echo "::error::clienteServicio() solo se permite en app/api/**"
+            exit 1
+          fi
+          echo "correcto: la clave de servicio está confinada a los webhooks"
+
+      - name: Ningún texto de pantalla fuera del diccionario
+        run: |
+          # Si una frase se escribe directamente en una pantalla, el botón de
+          # idioma no la alcanza y queda en español para siempre.
+          # Los nombres de marca no se traducen, y el panel interno de OdyssAI
+          # es una herramienta del equipo en Chile: va siempre en español.
+          if grep -rnoE '>[A-ZÁÉÍÓÚÑ][a-záéíóúñ]{3,}[^<>{}]*<' \
+               "app/(app)" "app/(auth)" --include="*.tsx" \
+             | grep -vE "Odyss|WhatsApp|Meta|Google|Fintoc|MercadoPago"; then
+            echo "::error::mueve esa frase a lib/i18n/textos.ts"
+            exit 1
+          fi
+          echo "correcto: toda la interfaz pasa por el diccionario"
+
+      - name: Ningún color suelto fuera del sistema de diseño
+        run: |
+          # Ocho paletas distintas en ocho archivos es como se pierde la
+          # coherencia visual. Los colores viven en globals.css y en ningún
+          # otro lugar.
+          if grep -rn "#[0-9a-fA-F]\{6\}" app components \
+               --include="*.tsx" --include="*.ts"; then
+            echo "::error::usa un token de globals.css, no un hexadecimal"
+            exit 1
+          fi
+          echo "correcto: sin colores fuera del sistema"

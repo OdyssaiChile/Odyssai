@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+/* =============================================================================
+   OdyssAI · Sistema de diseño
+
+   Única fuente de color y tipografía del producto. Si un componente necesita
+   un color que no está aquí, ese color no existe: se pide o se usa uno del
+   sistema. Es lo que impide que cada pantalla derive hacia su propia paleta.
+   ============================================================================= */
+
+@theme {
+  /* Marca. El azul es el único acento con significado: acción y marca.
+     Ámbar, rosa y verde son estrictamente semánticos, nunca decorativos. */
+  --color-marca:         #0077FF;
+  --color-marca-hover:   #0061D6;
+  --color-marca-tenue:   #E8F1FF;
+
+  --color-aviso:   #FF7918;
+  --color-peligro: #FA205A;
+  --color-exito:   #15A66B;
+
+  /* Neutrales con un leve tinte naval */
+  --color-n-0:    #FFFFFF;
+  --color-n-25:   #F7F9FC;
+  --color-n-50:   #EEF2F8;
+  --color-n-100:  #E2E8F2;
+  --color-n-200:  #CBD5E6;
+  --color-n-300:  #A9B6CC;
+  --color-n-400:  #7E8DA8;
+  --color-n-500:  #5C6B86;
+  --color-n-600:  #44516B;
+  --color-n-700:  #2E3950;
+  --color-n-800:  #1C2536;
+  --color-n-900:  #121A29;
+  --color-n-950:  #0B0F1A;
+  --color-n-1000: #05070C;
+
+  /* Manrope para interfaz y datos; Aleo para titulares y cifras */
+  --font-ui:    "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Aleo", ui-serif, Georgia, serif;
+
+  /* Rejilla base de 4 px */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+}
+
+/* -----------------------------------------------------------------------------
+   Superficies. Se declaran como roles, no como colores: un componente pide
+   "superficie elevada", no "gris 25". Así el tema oscuro es un cambio de
+   variables y no una reescritura de componentes.
+   ----------------------------------------------------------------------------- */
+:root,
+[data-tema="claro"] {
+  --lienzo:           var(--color-n-50);
+  --superficie:       var(--color-n-0);
+  --superficie-alta:  var(--color-n-25);
+  --superficie-baja:  var(--color-n-50);   /* campos de texto: invitan a escribir */
+  --sobrevuelo:       var(--color-n-50);
+
+  --texto:            var(--color-n-950);
+  --texto-2:          var(--color-n-600);
+  --texto-3:          var(--color-n-500);
+  --texto-tenue:      var(--color-n-500);  /* n-400 no alcanza contraste AA en claro */
+  --texto-sobre-marca: var(--color-n-0);
+
+  --borde:            var(--color-n-100);
+  --borde-fuerte:     var(--color-n-200);
+
+  --sombra-sm: 0 1px 2px rgb(11 15 26 / 0.06);
+  --sombra-md: 0 4px 12px rgb(11 15 26 / 0.08);
+  --sombra-lg: 0 12px 32px rgb(11 15 26 / 0.12);
+
+  --tenue-marca:   var(--color-marca-tenue);
+  --tenue-aviso:   #FFF3E8;
+  --tenue-peligro: #FFE8EE;
+  --tenue-exito:   #E6F7F0;
+
+  color-scheme: light;
+}
+
+[data-tema="oscuro"] {
+  --lienzo:           var(--color-n-1000);
+  --superficie:       var(--color-n-900);
+  --superficie-alta:  var(--color-n-800);
+  --superficie-baja:  var(--color-n-950);
+  --sobrevuelo:       var(--color-n-800);
+
+  --texto:            var(--color-n-0);
+  --texto-2:          var(--color-n-200);
+  --texto-3:          var(--color-n-300);
+  --texto-tenue:      var(--color-n-400);
+  --texto-sobre-marca: var(--color-n-0);
+
+  --borde:            var(--color-n-800);
+  --borde-fuerte:     var(--color-n-700);
+
+  --sombra-sm: 0 1px 2px rgb(0 0 0 / 0.40);
+  --sombra-md: 0 4px 12px rgb(0 0 0 / 0.50);
+  --sombra-lg: 0 12px 32px rgb(0 0 0 / 0.60);
+
+  --tenue-marca:   #0B2545;
+  --tenue-aviso:   #3A2210;
+  --tenue-peligro: #3A1020;
+  --tenue-exito:   #0C2A20;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  * { border-color: var(--borde); }
+
+  body {
+    background: var(--lienzo);
+    color: var(--texto);
+    font-family: var(--font-ui);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Foco visible en todo lo interactivo. No se negocia. */
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-marca);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* -----------------------------------------------------------------------------
+   Escala tipográfica del sistema, como utilidades.
+   ----------------------------------------------------------------------------- */
+@utility t-titular {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+@utility t-seccion {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+@utility t-tarjeta {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+@utility t-cifra {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 2.25rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+@utility t-cita {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+@utility t-etiqueta {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+}
