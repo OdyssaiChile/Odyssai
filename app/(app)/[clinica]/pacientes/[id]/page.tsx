@@ -72,13 +72,30 @@ export default async function FichaPaciente({
   const historial = citas ?? [];
   const ahora = new Date();
 
+  // El historial llega ordenado de la más reciente a la más antigua.
   const proxima = historial
     .filter((c) => new Date(c.inicio_at) > ahora && c.estado !== 'cancelada')
     .at(-1);
 
+  // Última visita: cualquier hora pasada a la que la persona efectivamente
+  // vino. Antes se exigía el estado 'atendida', pero ese estado lo marca el
+  // equipo a mano y casi nunca ocurre el mismo día: el resultado era una ficha
+  // que decía "sin visitas registradas" con la visita de esa misma mañana
+  // listada justo debajo. Se excluyen las canceladas y las inasistencias, que
+  // no son visitas.
   const ultima = historial.find(
-    (c) => new Date(c.inicio_at) <= ahora && c.estado === 'atendida',
+    (c) =>
+      new Date(c.inicio_at) <= ahora &&
+      c.estado !== 'cancelada' &&
+      c.estado !== 'no_asistio',
   );
+
+  // Una hora de hoy que ya pasó pero sigue sin cerrar: la recepción tiene que
+  // saber que quedó pendiente de marcar.
+  const pendienteDeCerrar =
+    ultima != null &&
+    (ultima.estado === 'pendiente' || ultima.estado === 'confirmada') &&
+    new Date(ultima.inicio_at).toDateString() === ahora.toDateString();
 
   const tieneConsentimiento =
     consentimiento?.otorgado === true && consentimiento.revocado_at === null;
@@ -131,6 +148,11 @@ export default async function FichaPaciente({
               ? fechaLarga(new Date(ultima.inicio_at), idioma)
               : t.pacientes.sinVisitas}
           </p>
+          {pendienteDeCerrar && (
+            <p className="mt-1">
+              <Etiqueta tono="aviso">{t.pacientes.sinCerrar}</Etiqueta>
+            </p>
+          )}
         </Tarjeta>
 
         <Tarjeta elevada>

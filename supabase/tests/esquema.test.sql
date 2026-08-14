@@ -377,7 +377,7 @@ select count(*) as expuestas,
        case when count(*)=0 then 'PASA' else 'FALLA' end as r
 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
 where n.nspname='public' and p.prosecdef
-  and p.proname in ('mis_organizaciones','tiene_rol','puede_editar','puede_configurar','puede_facturar','puede');
+  and p.proname in ('mis_organizaciones','tiene_rol','puede_editar','puede_configurar','puede_facturar');
 
 \echo '38 · Toda tabla tiene seguridad por fila activa'
 select coalesce(string_agg(c.relname, ', '), '(ninguna)') as tablas_sin_rls,
@@ -617,3 +617,81 @@ reset role; reset request.jwt.claims;
 select public.guardar_token('a5000000-0000-0000-0000-000000000001','TOKEN-BSP-789') is not null as guardado;
 select case when public.token_de_canal('a5000000-0000-0000-0000-000000000001')='TOKEN-BSP-789'
             then 'PASA' else 'FALLA' end as r;
+
+\echo ''
+\echo '━━━━━ PERFIL Y ASISTENTE ━━━━━'
+
+\echo '65 · Cada clínica nueva nace con su perfil creado'
+select count(*) as perfiles,
+       case when count(*) = 2 then 'PASA' else 'FALLA' end as r
+from public.perfil_clinica;
+
+\echo '66 · El contexto del asistente trae todo en una sola llamada'
+\set QUIET on
+update public.perfil_clinica
+set descripcion = 'Clínica dental en Providencia con 12 años de trayectoria.',
+    tono = 'Cercano y profesional.'
+where org_id = 'a0000000-0000-0000-0000-000000000001';
+
+insert into public.preguntas_frecuentes (org_id, pregunta, respuesta, orden) values
+ ('a0000000-0000-0000-0000-000000000001','¿Atienden Fonasa?','Sí, atendemos Fonasa e Isapres.',1),
+ ('a0000000-0000-0000-0000-000000000001','¿Cómo agendo?','Escríbenos por aquí y te damos hora.',2);
+
+update public.prestaciones
+set contraindicaciones = 'No recomendado en embarazo', requiere_evaluacion = true
+where id = 'a3000000-0000-0000-0000-000000000001';
+\set QUIET off
+
+select (public.contexto_asistente('a0000000-0000-0000-0000-000000000001') -> 'clinica' ->> 'nombre') as clinica,
+       jsonb_array_length(public.contexto_asistente('a0000000-0000-0000-0000-000000000001') -> 'prestaciones') as prestaciones,
+       jsonb_array_length(public.contexto_asistente('a0000000-0000-0000-0000-000000000001') -> 'preguntas') as preguntas,
+       case when (public.contexto_asistente('a0000000-0000-0000-0000-000000000001') -> 'perfil' ->> 'descripcion') is not null
+             and jsonb_array_length(public.contexto_asistente('a0000000-0000-0000-0000-000000000001') -> 'preguntas') = 2
+            then 'PASA' else 'FALLA' end as r;
+
+\echo '67 · Las contraindicaciones llegan al asistente'
+select case when public.contexto_asistente('a0000000-0000-0000-0000-000000000001')::text
+                 like '%No recomendado en embarazo%'
+            then 'PASA' else 'FALLA — el asistente no las vería' end as r;
+
+\echo '68 · El modo ausencia respeta su ventana de fechas'
+\set QUIET on
+insert into public.modo_ausencia (org_id, activo, desde_at, hasta_at, mensaje_bienvenida)
+values ('a0000000-0000-0000-0000-000000000001', true,
+        now() - interval '1 hour', now() + interval '2 days', 'Estamos en receso.');
+\set QUIET off
+select app.en_ausencia('a0000000-0000-0000-0000-000000000001') as dentro_de_ventana,
+       case when app.en_ausencia('a0000000-0000-0000-0000-000000000001') then 'PASA' else 'FALLA' end as r;
+
+\echo '69 · Un modo ausencia ya vencido NO deja al asistente suelto'
+\set QUIET on
+update public.modo_ausencia set hasta_at = now() - interval '1 minute'
+where org_id = 'a0000000-0000-0000-0000-000000000001';
+\set QUIET off
+select app.en_ausencia('a0000000-0000-0000-0000-000000000001') as sigue_activo,
+       case when not app.en_ausencia('a0000000-0000-0000-0000-000000000001')
+            then 'PASA' else 'FALLA — atendería sin autorización' end as r;
+
+\echo '70 · El segmento se calcula, no se etiqueta'
+select app.segmento_de('a2000000-0000-0000-0000-000000000001')::text as segmento,
+       case when app.segmento_de('a2000000-0000-0000-0000-000000000001') = 'nuevo'
+            then 'PASA' else 'FALLA' end as r;
+
+\echo '71 · La actividad unifica citas, recordatorios y borradores'
+set role authenticated;
+set request.jwt.claims = '{"sub":"11111111-1111-1111-1111-111111111111"}';
+select tipo, count(*) as cuantos from public.actividad group by tipo order by tipo;
+select case when (select count(distinct tipo) from public.actividad) >= 2
+            then 'PASA' else 'FALLA' end as r;
+
+\echo '72 · La puesta en marcha se verifica sola, no se marca a mano'
+select public.progreso_puesta_en_marcha('a0000000-0000-0000-0000-000000000001') as progreso,
+       case when (public.progreso_puesta_en_marcha('a0000000-0000-0000-0000-000000000001') ->> 'prestaciones')::boolean
+             and not (public.progreso_puesta_en_marcha('a0000000-0000-0000-0000-000000000001') ->> 'perfil')::boolean
+            then 'PASA' else 'FALLA' end as r;
+
+\echo '73 · El perfil de otra clínica sigue siendo invisible'
+select count(*) as perfiles_visibles,
+       case when count(*)=1 then 'PASA' else 'FALLA — FUGA' end as r
+from public.perfil_clinica;
+reset role; reset request.jwt.claims;

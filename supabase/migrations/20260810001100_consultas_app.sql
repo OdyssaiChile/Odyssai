@@ -156,3 +156,17 @@ revoke all on function public.reservar_hora(
 grant execute on function public.reservar_hora(
   uuid, uuid, uuid, uuid, uuid, timestamptz, public.canal_reserva, text
 ) to authenticated;
+
+-- Puerta de la función de permisos. Cualquier sesión válida puede preguntar si
+-- tiene derecho a algo; la respuesta incluye el uso actual y el tope.
+create function public.puede(p_org uuid, p_clave text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public, app, pg_temp
+as $$
+  select app.puede(p_org, p_clave)
+$$;
+
+grant execute on function public.puede(uuid, text) to authenticated, service_role;

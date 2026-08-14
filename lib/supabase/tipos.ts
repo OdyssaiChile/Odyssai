@@ -323,9 +323,9 @@ export type Database = {
           id: string
           org_id: string
           sede_id: string | null
-          proveedor: string
+          proveedor: Database["public"]["Enums"]["proveedor_canal"]
           waba_id: string | null
-          phone_number_id: string
+          phone_number_id: string | null
           numero: string
           nombre_verificado: string | null
           estado: Database["public"]["Enums"]["estado_canal"]
@@ -333,14 +333,16 @@ export type Database = {
           ultimo_error: string | null
           creado_at: string
           actualizado_at: string
+          identificador: string | null
+          etiqueta: string | null
         }
         Insert: {
           id?: string
           org_id: string
           sede_id?: string | null
-          proveedor?: string
+          proveedor?: Database["public"]["Enums"]["proveedor_canal"]
           waba_id?: string | null
-          phone_number_id: string
+          phone_number_id?: string | null
           numero: string
           nombre_verificado?: string | null
           estado?: Database["public"]["Enums"]["estado_canal"]
@@ -348,14 +350,16 @@ export type Database = {
           ultimo_error?: string | null
           creado_at?: string
           actualizado_at?: string
+          identificador?: string | null
+          etiqueta?: string | null
         }
         Update: {
           id?: string
           org_id?: string
           sede_id?: string | null
-          proveedor?: string
+          proveedor?: Database["public"]["Enums"]["proveedor_canal"]
           waba_id?: string | null
-          phone_number_id?: string
+          phone_number_id?: string | null
           numero?: string
           nombre_verificado?: string | null
           estado?: Database["public"]["Enums"]["estado_canal"]
@@ -363,6 +367,8 @@ export type Database = {
           ultimo_error?: string | null
           creado_at?: string
           actualizado_at?: string
+          identificador?: string | null
+          etiqueta?: string | null
         }
         Relationships: [
           {
@@ -679,6 +685,71 @@ export type Database = {
             columns: ["usuario_id"]
             isOneToOne: true
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      escaladas: {
+        Row: {
+          id: string
+          org_id: string
+          conversacion_id: string
+          mensaje_id: string | null
+          motivo: Database["public"]["Enums"]["motivo_escalada"]
+          detalle: string | null
+          atendida_at: string | null
+          atendida_por: string | null
+          creado_at: string
+        }
+        Insert: {
+          id?: string
+          org_id: string
+          conversacion_id: string
+          mensaje_id?: string | null
+          motivo: Database["public"]["Enums"]["motivo_escalada"]
+          detalle?: string | null
+          atendida_at?: string | null
+          atendida_por?: string | null
+          creado_at?: string
+        }
+        Update: {
+          id?: string
+          org_id?: string
+          conversacion_id?: string
+          mensaje_id?: string | null
+          motivo?: Database["public"]["Enums"]["motivo_escalada"]
+          detalle?: string | null
+          atendida_at?: string | null
+          atendida_por?: string | null
+          creado_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escaladas_atendida_por_fkey"
+            columns: ["atendida_por"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escaladas_conversacion_id_fkey"
+            columns: ["conversacion_id"]
+            isOneToOne: false
+            referencedRelation: "conversaciones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escaladas_mensaje_id_fkey"
+            columns: ["mensaje_id"]
+            isOneToOne: false
+            referencedRelation: "mensajes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escaladas_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizaciones"
             referencedColumns: ["id"]
           }
         ]
@@ -1056,6 +1127,56 @@ export type Database = {
           }
         ]
       }
+      modo_ausencia: {
+        Row: {
+          org_id: string
+          activo: boolean
+          desde_at: string | null
+          hasta_at: string | null
+          mensaje_bienvenida: string | null
+          puede_dar_precios: boolean
+          puede_agendar: boolean
+          puede_reagendar: boolean
+          avisar_a: string | null
+          creado_at: string
+          actualizado_at: string
+        }
+        Insert: {
+          org_id: string
+          activo?: boolean
+          desde_at?: string | null
+          hasta_at?: string | null
+          mensaje_bienvenida?: string | null
+          puede_dar_precios?: boolean
+          puede_agendar?: boolean
+          puede_reagendar?: boolean
+          avisar_a?: string | null
+          creado_at?: string
+          actualizado_at?: string
+        }
+        Update: {
+          org_id?: string
+          activo?: boolean
+          desde_at?: string | null
+          hasta_at?: string | null
+          mensaje_bienvenida?: string | null
+          puede_dar_precios?: boolean
+          puede_agendar?: boolean
+          puede_reagendar?: boolean
+          avisar_a?: string | null
+          creado_at?: string
+          actualizado_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "modo_ausencia_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       notas: {
         Row: {
           id: string
@@ -1376,6 +1497,56 @@ export type Database = {
           }
         ]
       }
+      perfil_clinica: {
+        Row: {
+          org_id: string
+          descripcion: string | null
+          historia: string | null
+          equipo: string | null
+          sitio_web: string | null
+          tono: string
+          horario_atencion: Json
+          telefono_urgencias: string | null
+          completado_at: string | null
+          creado_at: string
+          actualizado_at: string
+        }
+        Insert: {
+          org_id: string
+          descripcion?: string | null
+          historia?: string | null
+          equipo?: string | null
+          sitio_web?: string | null
+          tono?: string
+          horario_atencion?: Json
+          telefono_urgencias?: string | null
+          completado_at?: string | null
+          creado_at?: string
+          actualizado_at?: string
+        }
+        Update: {
+          org_id?: string
+          descripcion?: string | null
+          historia?: string | null
+          equipo?: string | null
+          sitio_web?: string | null
+          tono?: string
+          horario_atencion?: Json
+          telefono_urgencias?: string | null
+          completado_at?: string | null
+          creado_at?: string
+          actualizado_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "perfil_clinica_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       permisos_soporte: {
         Row: {
           id: string
@@ -1550,6 +1721,47 @@ export type Database = {
           }
         ]
       }
+      preguntas_frecuentes: {
+        Row: {
+          id: string
+          org_id: string
+          pregunta: string
+          respuesta: string
+          orden: number
+          activa: boolean
+          creado_at: string
+          actualizado_at: string
+        }
+        Insert: {
+          id?: string
+          org_id: string
+          pregunta: string
+          respuesta: string
+          orden?: number
+          activa?: boolean
+          creado_at?: string
+          actualizado_at?: string
+        }
+        Update: {
+          id?: string
+          org_id?: string
+          pregunta?: string
+          respuesta?: string
+          orden?: number
+          activa?: boolean
+          creado_at?: string
+          actualizado_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preguntas_frecuentes_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizaciones"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       prestaciones: {
         Row: {
           id: string
@@ -1567,6 +1779,10 @@ export type Database = {
           creado_at: string
           actualizado_at: string
           eliminado_at: string | null
+          descripcion_publica: string | null
+          contraindicaciones: string | null
+          requiere_evaluacion: boolean
+          duracion_efecto: string | null
         }
         Insert: {
           id?: string
@@ -1584,6 +1800,10 @@ export type Database = {
           creado_at?: string
           actualizado_at?: string
           eliminado_at?: string | null
+          descripcion_publica?: string | null
+          contraindicaciones?: string | null
+          requiere_evaluacion?: boolean
+          duracion_efecto?: string | null
         }
         Update: {
           id?: string
@@ -1601,6 +1821,10 @@ export type Database = {
           creado_at?: string
           actualizado_at?: string
           eliminado_at?: string | null
+          descripcion_publica?: string | null
+          contraindicaciones?: string | null
+          requiere_evaluacion?: boolean
+          duracion_efecto?: string | null
         }
         Relationships: [
           {
@@ -2110,6 +2334,19 @@ export type Database = {
       }
     }
     Views: {
+      actividad: {
+        Row: {
+          tipo: string | null
+          id: string | null
+          org_id: string | null
+          cuando: string | null
+          estado: string | null
+          quien: string | null
+          detalle: string | null
+          origen: string | null
+        }
+        Relationships: []
+      }
       audiencia_marketing: {
         Row: {
           id: string | null
@@ -2131,6 +2368,31 @@ export type Database = {
           creado_at: string | null
           actualizado_at: string | null
           eliminado_at: string | null
+        }
+        Relationships: []
+      }
+      pacientes_con_segmento: {
+        Row: {
+          id: string | null
+          org_id: string | null
+          nombre: string | null
+          apellido: string | null
+          rut: string | null
+          fecha_nacimiento: string | null
+          email: string | null
+          telefono: string | null
+          telefono_crudo: string | null
+          etapa: Database["public"]["Enums"]["etapa_paciente"] | null
+          origen: Database["public"]["Enums"]["origen_paciente"] | null
+          sede_id: string | null
+          responsable_id: string | null
+          notas: string | null
+          resumen_ia: string | null
+          visto_at: string | null
+          creado_at: string | null
+          actualizado_at: string | null
+          eliminado_at: string | null
+          segmento: Database["public"]["Enums"]["segmento_paciente"] | null
         }
         Relationships: []
       }
@@ -2173,6 +2435,10 @@ export type Database = {
         Args: { p_pago_id: string; p_notas?: string }
         Returns: Database["public"]["Tables"]["suscripciones"]["Row"]
       }
+      contexto_asistente: {
+        Args: { p_org: string }
+        Returns: Json
+      }
       crear_organizacion: {
         Args: { p_razon_social: string; p_nombre: string; p_slug: string; p_vertical?: Database["public"]["Enums"]["vertical"]; p_rut?: string }
         Returns: Database["public"]["Tables"]["organizaciones"]["Row"]
@@ -2195,6 +2461,18 @@ export type Database = {
       }
       marcar_vencidas: {
         Args: Record<string, never>
+        Returns: number
+      }
+      progreso_puesta_en_marcha: {
+        Args: { p_org: string }
+        Returns: Json
+      }
+      puede: {
+        Args: { p_org: string; p_clave: string }
+        Returns: Json
+      }
+      registrar_consumo: {
+        Args: { p_org: string; p_clave: string; p_delta?: number }
         Returns: number
       }
       reservar_hora: {
@@ -2227,10 +2505,13 @@ export type Database = {
       estado_suscripcion: "prueba" | "activa" | "morosa" | "pausada" | "cancelada"
       etapa_paciente: "contacto" | "interesado" | "paciente" | "inactivo" | "bloqueado"
       gravedad_incidente: "baja" | "media" | "alta" | "critica"
-      origen_paciente: "whatsapp" | "instagram" | "web" | "telefono" | "presencial" | "derivacion" | "importacion" | "otro"
+      motivo_escalada: "urgencia_clinica" | "reclamo" | "peticion_humano" | "fuera_de_alcance"
+      origen_paciente: "whatsapp" | "instagram" | "web" | "email" | "telefono" | "presencial" | "derivacion" | "importacion" | "otro"
       proposito_consentimiento: "mensajes_servicio" | "marketing" | "datos_salud" | "procesamiento_ia"
+      proveedor_canal: "meta_cloud" | "instagram" | "email"
       proveedor_pago: "manual" | "fintoc" | "mercadopago"
       rol_miembro: "propietario" | "admin" | "agente" | "lectura"
+      segmento_paciente: "nuevo" | "recurrente" | "frecuente" | "ocasional" | "inactivo"
       tipo_nota: "general" | "clinica" | "administrativa"
       tipo_solicitud: "acceso" | "rectificacion" | "cancelacion" | "oposicion" | "portabilidad"
       vertical: "dental" | "estetica" | "otro"

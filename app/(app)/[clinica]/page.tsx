@@ -26,19 +26,31 @@ export default async function PaginaInicio({
   const supabase = await clienteServidor();
 
   const ahora = new Date();
-  const finDelDia = new Date(ahora);
-  finDelDia.setHours(23, 59, 59, 999);
+
+  // El día completo en horario de Santiago, no del servidor.
+  //
+  // Dos errores se corrigen aquí. El primero: `setHours` usaba la zona del
+  // servidor, que en Vercel es UTC, así que el "día" se cortaba a las 21:00 de
+  // Chile. El segundo, más grave: el listado empezaba en `ahora`, de modo que a
+  // media tarde el titular decía "1 hora hoy" cuando la clínica llevaba tres.
+  // Una recepción necesita ver la jornada entera, no solo lo que falta.
+  const hoyEnChile = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago',
+  }).format(ahora);
+
+  const inicioDelDia = new Date(`${hoyEnChile}T00:00:00-04:00`);
+  const finDelDia = new Date(inicioDelDia.getTime() + 86400_000);
   const haceSieteDias = new Date(ahora.getTime() - 7 * 86400_000);
 
   const [citasHoy, esperando, borradores, ingresoSemana] = await Promise.all([
     supabase
       .from('citas')
       .select('id, inicio_at, estado, pacientes(nombre, apellido), prestaciones(nombre)')
-      .gte('inicio_at', ahora.toISOString())
-      .lte('inicio_at', finDelDia.toISOString())
+      .gte('inicio_at', inicioDelDia.toISOString())
+      .lt('inicio_at', finDelDia.toISOString())
       .neq('estado', 'cancelada')
       .order('inicio_at')
-      .limit(8),
+      .limit(12),
 
     supabase
       .from('conversaciones')
@@ -119,11 +131,20 @@ export default async function PaginaInicio({
             />
           ) : (
             <Tarjeta className="flex flex-col gap-1 p-2">
-              {agenda.map((cita) => (
+              {agenda.map((cita) => {
+                // Las horas ya pasadas se atenúan en vez de ocultarse: la
+                // recepción necesita ver la jornada completa para saber si algo
+                // quedó sin atender, pero de un vistazo debe distinguir lo que
+                // viene de lo que ya ocurrió.
+                const yaPaso = new Date(cita.inicio_at) < ahora;
+
+                return (
                 <Link
                   key={cita.id}
                   href={`/${clinica}/agenda`}
-                  className="flex items-center gap-4 rounded-[var(--radius-md)] px-3 py-2.5 transition-colors hover:bg-[var(--sobrevuelo)]"
+                  className={`flex items-center gap-4 rounded-[var(--radius-md)] px-3 py-2.5 transition-colors hover:bg-[var(--sobrevuelo)] ${
+                    yaPaso ? 'opacity-55' : ''
+                  }`}
                 >
                   <span className="w-14 shrink-0 font-semibold tabular-nums">
                     {hora(cita.inicio_at, idioma)}
@@ -140,7 +161,8 @@ export default async function PaginaInicio({
                     {cita.estado === 'confirmada' ? t.inicio.confirmada : t.inicio.porConfirmar}
                   </Etiqueta>
                 </Link>
-              ))}
+                );
+              })}
             </Tarjeta>
           )}
         </section>

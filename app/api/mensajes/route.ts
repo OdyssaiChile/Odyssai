@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { clienteServidor } from '@/lib/supabase/servidor';
 import { clienteServicio } from '@/lib/supabase/servicio';
 import { enviarPlantilla, enviarTexto } from '@/lib/whatsapp/meta';
+import { verificarPermiso } from '@/lib/dominio/limites';
 
 /**
  * Enviar un mensaje.
@@ -98,6 +99,25 @@ export async function POST(peticion: NextRequest) {
     plantilla = { nombre: data.nombre, idioma: data.idioma, cuerpo: data.cuerpo };
   }
 
+  // ── 3b: ¿el plan lo permite? ──────────────────────────────────────────
+  const permiso = await verificarPermiso(conversacion.org_id, 'conversaciones_ia');
+
+  if (!permiso.permitido) {
+    if (permiso.soloLectura) {
+      return error(
+        'La suscripción de la clínica venció. Puedes ver todo pero no enviar mensajes hasta regularizar el pago.',
+        402,
+      );
+    }
+    if (permiso.motivo === 'limite_alcanzado') {
+      return error(
+        `Se alcanzó el límite de ${permiso.limite} conversaciones con IA de este mes. Cambia de plan en Ajustes para ampliarlo.`,
+        402,
+      );
+    }
+    return error('Esta funcionalidad no está incluida en el plan contratado.', 402);
+  }
+
   // ── 4: se guarda antes de enviar ───────────────────────────────────────────
   // Si el envío falla, el mensaje queda igual en el historial marcado como
   // fallido. Es preferible a perderlo y que nadie sepa que se intentó.
@@ -172,6 +192,13 @@ export async function POST(peticion: NextRequest) {
       })
       .eq('id', borradorId);
   }
+
+  // Se cuenta el consumo DESPUÉS de que el envío tuvo éxito: si falló, no se
+  // cobra. La función es idempotente al mes: el contador se acumula.
+  await servicio.rpc('registrar_consumo', {
+    p_org: conversacion.org_id,
+    p_clave: 'conversaciones_ia',
+  });  // fallo de conteo no bloquea el envío
 
   return NextResponse.json({ ok: true, mensajeId: mensaje.id });
 }

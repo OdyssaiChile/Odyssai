@@ -122,22 +122,44 @@ export default async function Agenda({
         </nav>
       </header>
 
-      {prestaciones && prestaciones.length > 0 && sede && (
-        <ReservarHora
-          orgId={organizacion.id}
-          sedeId={sede.id}
-          prestaciones={prestaciones}
-          profesionales={equipo}
-          idioma={idioma}
-          t={t.reserva}
-        />
-      )}
-
       {delDia.length === 0 ? (
         <Vacio titulo={t.agenda.sinCitas} descripcion={t.agenda.sinCitasDetalle} />
       ) : (
+        <>
+        {/* ── Teléfono: una sola lista cronológica ─────────────────────────
+            Con columnas por profesional harían falta 880 px y un teléfono
+            tiene 375. La recepción mira la agenda desde el mostrador, muchas
+            veces en el celular: es la pantalla más usada y no puede desbordarse. */}
+        <ol className="flex flex-col gap-2 md:hidden">
+          {delDia.map((cita) => {
+            const profesional = equipo.find((p) => p.id === cita.profesional_id);
+            return (
+              <li key={cita.id}>
+                <Tarjeta className="flex items-center gap-3 p-3">
+                  <span className="w-12 shrink-0 text-sm font-semibold tabular-nums">
+                    {hora(cita.inicio_at, idioma)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {cita.pacientes?.nombre} {cita.pacientes?.apellido ?? ''}
+                    </span>
+                    <span className="block truncate text-xs text-[var(--texto-2)]">
+                      {cita.prestaciones?.nombre}
+                      {profesional ? ` · ${profesional.tratamiento ?? ''} ${profesional.nombre}` : ''}
+                    </span>
+                  </span>
+                  <Etiqueta tono={TONO_ESTADO[cita.estado]}>
+                    {t.agenda[cita.estado === 'no_asistio' ? 'noAsistio' : cita.estado]}
+                  </Etiqueta>
+                </Tarjeta>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* ── Escritorio: una columna por profesional ───────────────────── */}
         <div
-          className="grid gap-4"
+          className="hidden gap-4 overflow-x-auto md:grid"
           style={{
             gridTemplateColumns: `repeat(${Math.min(equipo.length, 4)}, minmax(220px, 1fr))`,
           }}
@@ -195,6 +217,29 @@ export default async function Agenda({
             );
           })}
         </div>
+        </>
+      )}
+
+      {/* La reserva va al final y plegada.
+          Antes encabezaba la pantalla y empujaba la agenda fuera de la vista:
+          la recepción abría la agenda y no veía la agenda. Consultar el día es
+          constante; reservar es puntual, así que se despliega a pedido. */}
+      {prestaciones && prestaciones.length > 0 && sede && (
+        <details className="group rounded-[var(--radius-lg)] border border-[var(--borde)] bg-[var(--superficie)]">
+          <summary className="cursor-pointer list-none px-5 py-4 font-semibold marker:content-none">
+            <span className="text-[var(--color-marca)]">+ {t.reserva.titulo}</span>
+          </summary>
+          <div className="border-t border-[var(--borde)] p-5 pt-4">
+            <ReservarHora
+              orgId={organizacion.id}
+              sedeId={sede.id}
+              prestaciones={prestaciones}
+              profesionales={equipo}
+              idioma={idioma}
+              t={t.reserva}
+            />
+          </div>
+        </details>
       )}
     </div>
   );

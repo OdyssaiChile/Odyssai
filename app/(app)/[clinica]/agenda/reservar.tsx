@@ -260,17 +260,27 @@ export function ReservarHora({
             <p className="mt-1 text-xs text-[var(--texto-2)]">{t.sinHorasDetalle}</p>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {huecos.slice(0, 24).map((h) => (
-              <button
-                key={`${h.inicio}-${h.profesional_id}`}
-                disabled={!paciente || enviando}
-                onClick={() => reservar(h.inicio, h.profesional_id)}
-                title={!paciente ? t.elegirPaciente : undefined}
-                className="rounded-[var(--radius-md)] border border-[var(--borde-fuerte)] px-3 py-1.5 text-sm tabular-nums transition-colors hover:border-[var(--color-marca)] hover:bg-[var(--tenue-marca)] disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {etiquetaHueco(h.inicio, idioma)}
-              </button>
+          // Agrupados por día. Una lista plana de "13 Thu, 01:15 PM" repetido
+          // veinte veces obliga a leer cada botón entero para ubicarse; con el
+          // día como encabezado, la hora sola basta.
+          <div className="flex flex-col gap-3">
+            {agruparPorDia(huecos, idioma).map(([dia, delDia]) => (
+              <div key={dia} className="flex flex-col gap-1.5">
+                <p className="t-etiqueta capitalize text-[var(--texto-tenue)]">{dia}</p>
+                <div className="flex flex-wrap gap-2">
+                  {delDia.map((h) => (
+                    <button
+                      key={`${h.inicio}-${h.profesional_id}`}
+                      disabled={!paciente || enviando}
+                      onClick={() => reservar(h.inicio, h.profesional_id)}
+                      title={!paciente ? t.elegirPaciente : undefined}
+                      className="rounded-[var(--radius-md)] border border-[var(--borde-fuerte)] px-3 py-1.5 text-sm tabular-nums transition-colors hover:border-[var(--color-marca)] hover:bg-[var(--tenue-marca)] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {soloHora(h.inicio, idioma)}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         )}
@@ -347,12 +357,53 @@ function NuevoPaciente({
   );
 }
 
+/** Solo la hora: el día ya lo dice el encabezado del grupo. */
+function soloHora(iso: string, idioma: Idioma) {
+  return new Intl.DateTimeFormat(idioma === 'es' ? 'es-CL' : 'en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'America/Santiago',
+  }).format(new Date(iso));
+}
+
 function etiquetaHueco(iso: string, idioma: Idioma) {
   return new Intl.DateTimeFormat(idioma === 'es' ? 'es-CL' : 'en-US', {
     weekday: 'short',
     day: 'numeric',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
     timeZone: 'America/Santiago',
   }).format(new Date(iso));
+}
+
+/**
+ * Agrupa los huecos por jornada, en orden.
+ *
+ * Se limita a cuatro días y doce horas por día: una pared de opciones no ayuda
+ * a decidir, y si no hay nada en cuatro días el problema es el horario del
+ * profesional, no la lista.
+ */
+function agruparPorDia(huecos: Hueco[], idioma: Idioma): [string, Hueco[]][] {
+  const formato = new Intl.DateTimeFormat(idioma === 'es' ? 'es-CL' : 'en-US', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'America/Santiago',
+  });
+
+  const grupos = new Map<string, Hueco[]>();
+
+  for (const h of huecos) {
+    const dia = formato.format(new Date(h.inicio));
+    const actual = grupos.get(dia);
+
+    if (actual) {
+      if (actual.length < 12) actual.push(h);
+    } else {
+      if (grupos.size >= 4) continue;
+      grupos.set(dia, [h]);
+    }
+  }
+
+  return [...grupos.entries()];
 }

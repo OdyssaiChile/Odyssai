@@ -14,16 +14,34 @@ import { clienteServidor } from '@/lib/supabase/servidor';
 
 type Resultado = { ok: true } | { ok: false; error: string };
 
-/** Marca la conversación como leída al abrirla. */
+/**
+ * Marca la conversación como leída al abrirla.
+ *
+ * El `revalidatePath` del final no es opcional: sin él la base queda correcta
+ * pero la lista de la izquierda sigue mostrando el contador viejo hasta que
+ * alguien recarga. Quien atiende ve "2 sin leer" en una conversación que acaba
+ * de leer, y deja de confiar en el número.
+ *
+ * Solo se revalida cuando algo cambió de verdad, para no invalidar la caché en
+ * cada apertura de un hilo ya leído.
+ */
 export async function marcarLeida(conversacionId: string): Promise<Resultado> {
   const supabase = await clienteServidor();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('conversaciones')
     .update({ sin_leer: 0 })
-    .eq('id', conversacionId);
+    .eq('id', conversacionId)
+    .gt('sin_leer', 0)
+    .select('id');
 
   if (error) return { ok: false, error: error.message };
+
+  if (data && data.length > 0) {
+    revalidatePath('/[clinica]/conversaciones', 'layout');
+    revalidatePath('/[clinica]', 'page');
+  }
+
   return { ok: true };
 }
 

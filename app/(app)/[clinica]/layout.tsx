@@ -1,12 +1,14 @@
 import Link from 'next/link';
-import { contextoDeClinica, puedeConfigurar } from '@/lib/dominio/organizacion';
+import { contextoDeClinica, misClinicas, puedeConfigurar } from '@/lib/dominio/organizacion';
 import { contextoIdioma } from '@/lib/i18n/servidor';
 import { SelectorIdioma } from '@/components/ui/selector-idioma';
+import { MenuPerfil } from '@/components/ui/menu-perfil';
+import { clienteServidor } from '@/lib/supabase/servidor';
 
 // Las rutas son fijas; solo el rótulo cambia de idioma. Así, cambiar de idioma
 // nunca cambia la dirección que alguien tenga guardada o compartida.
-const SECCIONES = ['inicio', 'conversaciones', 'agenda', 'pacientes', 'campanas'] as const;
-const SECCIONES_ADMIN = ['equipo', 'ajustes'] as const;
+const SECCIONES = ['inicio', 'conversaciones', 'agenda', 'pacientes', 'actividad'] as const;
+const SECCIONES_ADMIN = ['estadisticas', 'ajustes'] as const;
 
 const RUTAS: Record<string, string> = {
   inicio: '',
@@ -14,6 +16,8 @@ const RUTAS: Record<string, string> = {
   agenda: 'agenda',
   pacientes: 'pacientes',
   campanas: 'campanas',
+  actividad: 'actividad',
+  estadisticas: 'estadisticas',
   equipo: 'equipo',
   ajustes: 'ajustes',
 };
@@ -28,6 +32,10 @@ export default async function LayoutClinica({
   const { clinica } = await params;
   const { organizacion, rol } = await contextoDeClinica(clinica);
   const { idioma, t } = await contextoIdioma();
+  const clinicas = await misClinicas();
+
+  const supabase = await clienteServidor();
+  const { data: { user } } = await supabase.auth.getUser();
 
   const secciones = puedeConfigurar(rol)
     ? [...SECCIONES, ...SECCIONES_ADMIN]
@@ -58,10 +66,19 @@ export default async function LayoutClinica({
 
           <div className="ml-auto flex items-center gap-3">
             <SelectorIdioma actual={idioma} etiqueta={t.navegacion.cambiarIdioma} />
-            <div className="text-right">
+            <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold leading-tight">{organizacion.nombre}</p>
-              <p className="text-xs text-[var(--texto-tenue)]">{t.roles[rol]}</p>
             </div>
+            <MenuPerfil
+              correo={user?.email ?? ''}
+              rol={t.roles[rol]}
+              clinicaActual={clinica}
+              clinicas={clinicas.map((c) => ({ slug: c.slug, nombre: c.nombre }))}
+              textos={{
+                cerrarSesion: t.navegacion.cerrarSesion,
+                cambiarClinica: t.navegacion.cambiarClinica,
+              }}
+            />
           </div>
         </div>
       </header>

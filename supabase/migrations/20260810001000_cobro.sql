@@ -328,3 +328,17 @@ where o.eliminado_at is null;
 
 comment on view public.panel_suscripciones is
   'Estado comercial de cada clínica. Alimenta el panel interno de OdyssAI.';
+
+-- Puerta del servidor para contar el consumo. Las pantallas nunca llaman esto
+-- directamente: pasa por /api/mensajes, que ya comprobó sesión y permisos.
+create function public.registrar_consumo(p_org uuid, p_clave text, p_delta int default 1)
+returns int
+language sql
+security definer
+set search_path = public, app, pg_temp
+as $$
+  select app.registrar_consumo(p_org, p_clave, p_delta)
+$$;
+
+revoke all on function public.registrar_consumo(uuid, text, int) from public, anon, authenticated;
+grant execute on function public.registrar_consumo(uuid, text, int) to service_role;

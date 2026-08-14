@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { clienteServicio } from '@/lib/supabase/servicio';
-import { generarBorrador } from '@/lib/ia/borradores';
+import { responderMensaje } from '@/lib/ia/asistente';
 import type { Database, Enum } from '@/lib/supabase/tipos';
 
 /**
@@ -221,8 +221,8 @@ async function registrarEntrante(
   // El asistente redacta una propuesta y la deja lista. No la envía: alguien
   // de la clínica la lee y decide. Si falla, el mensaje igual está en la
   // bandeja esperando respuesta a mano.
-  await generarBorrador(supabase, conversacion.id, nuevo.id).catch((e) =>
-    console.error('[borrador]', e),
+  await responderMensaje(supabase, conversacion.id, nuevo.id).catch((e) =>
+    console.error('[asistente]', e),
   );
 }
 
